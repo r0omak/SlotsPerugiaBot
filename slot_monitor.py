@@ -21,7 +21,6 @@ from playwright.sync_api import sync_playwright
 URL = os.environ.get("TEST_URL") or ("https://calendar.google.com/calendar/u/0/appointments/schedules/"
        "AcZssZ0wPD87IOKi86QcACg7h5trijkU1oxi6eFayrVSkBP2lI6ke0tzc6AMGdZBfd1PtknWNJMnbGuw")
 
-MAX_STEPS = 30  # скільки разів гортати календар вперед
 TIME_RE = re.compile(r"^\s*\d{1,2}:\d{2}\s*([ap]\.?m\.?)?\s*$", re.I)
 
 
@@ -46,23 +45,22 @@ def find_slots(page):
     page.goto(URL, wait_until="networkidle", timeout=60000)
     page.wait_for_timeout(4000)
 
-    for step in range(MAX_STEPS):
+    for _ in range(3):
         buttons = page.get_by_role("button").filter(has_text=TIME_RE)
         if buttons.count():
             page.screenshot(path="last_check.png", full_page=True)
             return [x.get_attribute("aria-label") or x.inner_text()
                     for x in buttons.all()]
         jump = page.get_by_role("button", name=re.compile("next bookable", re.I))
-        nxt = page.get_by_role("button", name=re.compile("next (month|week)", re.I))
-        if jump.count():
-            jump.first.click()
-        elif nxt.count() and nxt.first.is_enabled():
-            nxt.first.click()
-        else:
+        if not jump.count():
             break
-        page.wait_for_timeout(3000)
+        jump.first.click()
+        page.wait_for_timeout(4000)
 
     page.screenshot(path="last_check.png", full_page=True)
+    # без кнопки, годин і напису "немає місць" сторінка не та: це помилка
+    if not page.get_by_text(re.compile(r"no (availab|bookable)", re.I)).count():
+        raise RuntimeError("Не вдалося розпізнати сторінку, глянь last_check.png")
     return []
 
 
