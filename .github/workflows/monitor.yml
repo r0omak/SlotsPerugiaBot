@@ -1,0 +1,32 @@
+name: slot-monitor
+on:
+  schedule:
+    - cron: "3,18,33,48 * * * *"
+  workflow_dispatch:
+    inputs:
+      test_url:
+        description: "Тестове посилання (можна лишити порожнім)"
+        required: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install playwright
+      - run: python -m playwright install --with-deps chromium
+      - run: python slot_monitor.py --once
+        env:
+          TG_TOKEN: ${{ secrets.TG_TOKEN }}
+          TG_CHAT: ${{ secrets.TG_CHAT }}
+          TEST_URL: ${{ inputs.test_url }}
+          MANUAL: ${{ github.event_name }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshot
+          path: last_check.png
+          if-no-files-found: ignore
