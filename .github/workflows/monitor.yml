@@ -23,7 +23,6 @@ jobs:
           TG_TOKEN: ${{ secrets.TG_TOKEN }}
           TG_CHAT: ${{ secrets.TG_CHAT }}
           TEST_URL: ${{ inputs.test_url }}
-          MANUAL: ${{ github.event_name }}
       - if: always()
         uses: actions/upload-artifact@v4
         with:
