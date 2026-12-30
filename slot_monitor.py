@@ -41,9 +41,21 @@ def send_photo(path):
         check=True, stdout=subprocess.DEVNULL, timeout=60)
 
 
+def wait_loaded(page):
+    """Чекає (до 60 с), поки з'являться години, кнопка або напис "місць немає"."""
+    ready = (page.get_by_role("button").filter(has_text=TIME_RE)
+             .or_(page.get_by_role("button", name=re.compile("next bookable", re.I)))
+             .or_(page.get_by_text(re.compile(r"no (availab|bookable)", re.I))))
+    try:
+        ready.first.wait_for(timeout=60000)
+    except Exception:
+        return  # далі find_slots сам повідомить про помилку
+    page.wait_for_timeout(2000)
+
+
 def find_slots(page):
-    page.goto(URL, wait_until="networkidle", timeout=60000)
-    page.wait_for_timeout(4000)
+    page.goto(URL, timeout=60000)
+    wait_loaded(page)
 
     for _ in range(3):
         buttons = page.get_by_role("button").filter(has_text=TIME_RE)
@@ -55,7 +67,8 @@ def find_slots(page):
         if not jump.count():
             break
         jump.first.click()
-        page.wait_for_timeout(4000)
+        page.wait_for_timeout(2000)
+        wait_loaded(page)
 
     page.screenshot(path="last_check.png", full_page=True)
     # без кнопки, годин і напису "немає місць" сторінка не та: це помилка
@@ -72,7 +85,7 @@ def check_once():
         slots = find_slots(browser.new_page(locale="en-US", timezone_id="Europe/Rome"))
         print("знайдено:", len(slots), slots[:5])
         if slots:
-            notify("Є вільний час:\n" + "\n".join(slots[:8]))
+            notify("Є вільний час (якщо в скріні New York, для Італії +6 год):\n" + "\n".join(slots[:8]))
             send_photo("last_check.png")
 
 
@@ -88,7 +101,7 @@ def main():
                 errors = 0
                 print(datetime.now(), f"знайдено: {len(slots)}", slots[:5])
                 if slots and slots != last:
-                    notify("Є вільний час:\n" + "\n".join(slots[:8]))
+                    notify("Є вільний час (якщо в скріні New York, для Італії +6 год):\n" + "\n".join(slots[:8]))
                     send_photo("last_check.png")
                 last = slots
             except Exception as e:
